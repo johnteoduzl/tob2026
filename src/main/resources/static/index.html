@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ministry Attendance Portal (Mon–Fri)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="/js/alpine.min.js"></script>
+    <style>
+        [x-cloak] { display: none !important; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col" x-data="attendanceApp()" x-init="init()">
+
+<!-- Toast Notification Banner -->
+<div x-cloak x-show="toast.show" x-transition
+     class="fixed bottom-4 right-4 z-50 max-w-sm px-4 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center gap-2"
+     :class="toast.type === 'error' ? 'bg-red-600 text-white' : 'bg-slate-900 text-white'">
+    <span x-text="toast.message"></span>
+</div>
+
+<!-- ==================== 1. LOGIN SCREEN ==================== -->
+<template x-if="!token">
+    <div class="flex-1 flex items-center justify-center p-4 bg-gradient-to-br from-indigo-50 via-white to-slate-100">
+        <div class="w-full max-w-md bg-white rounded-2xl shadow-xl border border-slate-100 p-8">
+            <div class="text-center mb-8">
+                <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-indigo-600 text-white font-bold text-xl mb-4 shadow-md">
+                    M–F
+                </div>
+                <h1 class="text-2xl font-bold text-slate-900">Ministry Attendance Portal</h1>
+                <p class="text-sm text-slate-500 mt-1">Monday – Friday Program Check-In</p>
+            </div>
+
+            <div x-show="loginError" x-cloak class="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm" x-text="loginError"></div>
+
+            <form @submit.prevent="login()" class="space-y-5">
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Username</label>
+                    <input type="text" x-model="loginForm.username" required autocomplete="username"
+                           placeholder="e.g. admin or teacher_sarah"
+                           class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none text-sm" />
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Password</label>
+                    <div class="relative">
+                        <input :type="showPassword ? 'text' : 'password'" x-model="loginForm.password" required autocomplete="current-password"
+                               placeholder="••••••••"
+                               class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none text-sm pr-16" />
+                        <button type="button" @click="showPassword = !showPassword"
+                                class="absolute inset-y-0 right-3 text-xs font-semibold text-indigo-600 hover:text-indigo-800"
+                                x-text="showPassword ? 'Hide' : 'Show'"></button>
+                    </div>
+                </div>
+
+                <button type="submit" :disabled="loading"
+                        class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-semibold text-sm shadow-sm transition">
+                    <span x-show="!loading">Sign In</span>
+                    <span x-show="loading">Signing in...</span>
+                </button>
+            </form>
+
+            <!-- Visual Age-Access Matrix Info Card -->
+<!--            <div class="mt-6 pt-5 border-t border-slate-100 text-xs text-slate-500">-->
+<!--                <p class="font-semibold text-slate-600 mb-2">Role & Age-Bracket Access Matrix:</p>-->
+<!--                <div class="grid grid-cols-5 gap-1 text-center">-->
+<!--                    <span class="px-1.5 py-1 rounded bg-slate-100 font-medium">4-5</span>-->
+<!--                    <span class="px-1.5 py-1 rounded bg-slate-100 font-medium">6-9</span>-->
+<!--                    <span class="px-1.5 py-1 rounded bg-slate-100 font-medium">10-11</span>-->
+<!--                    <span class="px-1.5 py-1 rounded bg-slate-100 font-medium">12-13</span>-->
+<!--                    <span class="px-1.5 py-1 rounded bg-slate-100 font-medium">14-19</span>-->
+<!--                </div>-->
+<!--                <p class="mt-2">Teachers view only assigned brackets. Admins access all brackets & member setup.</p>-->
+<!--            </div>-->
+            <div class="mt-6 pt-5 border-t border-slate-100 text-xs text-slate-500">
+                <p class="font-semibold text-slate-600 mb-2">Role & Age-Bracket Access Matrix:</p>
+                <div class="flex flex-wrap gap-1">
+                    <template x-for="age in allAgeLevels" :key="age">
+                        <span class="px-2 py-0.5 rounded bg-slate-100 font-medium" x-text="age"></span>
+                    </template>
+                </div>
+                <p class="mt-2">Teachers view only assigned brackets. Admins access all brackets & member setup.</p>
+            </div>
+        </div>
+    </div>
+</template>
+
+<!-- ==================== 2. AUTHENTICATED SHELL ==================== -->
+<template x-if="token">
+    <div class="flex-1 flex flex-col">
+        <!-- Top Navigation Bar -->
+        <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white font-bold text-sm flex items-center justify-center">M–F</div>
+                    <div>
+                        <div class="font-bold text-slate-900 text-sm sm:text-base leading-tight" x-text="weekData.title || 'Attendance Portal'"></div>
+                        <div class="text-xs text-slate-500" x-text="weekRangeLabel()"></div>
+                    </div>
+                </div>
+
+                <!-- Primary View Switcher (Admins get 3 tabs; Teachers stay on Attendance) -->
+                <nav class="hidden md:flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
+                    <button @click="activeTab = 'attendance'"
+                            :class="activeTab === 'attendance' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'"
+                            class="px-4 py-1.5 rounded-lg text-sm font-semibold transition">
+                        Mon–Fri Check-In
+                    </button>
+                    <template x-if="user.role === 'ADMIN'">
+                        <div class="flex items-center gap-1">
+                            <button @click="activeTab = 'tshirts'; loadTshirtSummary()"
+                                    :class="activeTab === 'tshirts' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'"
+                                    class="px-4 py-1.5 rounded-lg text-sm font-semibold transition">
+                                T-Shirt Summary
+                            </button>
+                            <button @click="activeTab = 'users'; loadUsersMatrix()"
+                                    :class="activeTab === 'users' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'"
+                                    class="px-4 py-1.5 rounded-lg text-sm font-semibold transition">
+                                User Age Matrix
+                            </button>
+                        </div>
+                    </template>
+                </nav>
+
+                <!-- User Badge & Logout -->
+                <div class="flex items-center gap-3">
+                    <div class="text-right hidden sm:block">
+                        <div class="text-xs font-bold text-slate-800" x-text="user.fullName"></div>
+                        <div class="text-[11px] font-medium text-indigo-600" x-text="user.role"></div>
+                    </div>
+                    <button @click="logout()" class="px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-xs font-semibold text-slate-700">
+                        Logout
+                    </button>
+                </div>
+            </div>
+
+            <!-- Mobile Admin Sub-Nav -->
+            <template x-if="user.role === 'ADMIN'">
+                <div class="md:hidden flex border-t border-slate-100 bg-slate-50 px-2 py-1.5 gap-1">
+                    <button @click="activeTab = 'attendance'"
+                            :class="activeTab === 'attendance' ? 'bg-indigo-600 text-white' : 'text-slate-600'"
+                            class="flex-1 py-1.5 rounded-lg text-xs font-semibold">Check-In</button>
+                    <button @click="activeTab = 'tshirts'; loadTshirtSummary()"
+                            :class="activeTab === 'tshirts' ? 'bg-indigo-600 text-white' : 'text-slate-600'"
+                            class="flex-1 py-1.5 rounded-lg text-xs font-semibold">T-Shirts</button>
+                    <button @click="activeTab = 'users'; loadUsersMatrix()"
+                            :class="activeTab === 'users' ? 'bg-indigo-600 text-white' : 'text-slate-600'"
+                            class="flex-1 py-1.5 rounded-lg text-xs font-semibold">Age Matrix</button>
+                </div>
+            </template>
+        </header>
+
+        <!-- ==================== TAB A: MONDAY–FRIDAY ATTENDANCE GRID ==================== -->
+        <main x-show="activeTab === 'attendance'" class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+            <!-- Daily Headcount Summary Cards (Mon to Fri) -->
+            <div class="grid grid-cols-2 sm:grid-cols-6 gap-3">
+                <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm">
+                    <div class="text-xs text-slate-500 font-medium">Visible Roster</div>
+                    <div class="text-2xl font-bold text-slate-900 mt-0.5" x-text="filteredStudents().length"></div>
+                </div>
+                <template x-for="day in daysList" :key="day">
+                    <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-indigo-600" x-text="day"></span>
+                            <span class="text-[11px] text-slate-400" x-text="shortDate(weekData.dayDates?.[day])"></span>
+                        </div>
+                        <div class="text-2xl font-bold text-slate-900 mt-0.5">
+                            <span x-text="dailyPresentCount(day)"></span>
+                            <span class="text-xs font-normal text-slate-400" x-text="'/ ' + filteredStudents().length"></span>
+                        </div>
+                    </div>
+                </template>
+            </div>
+
+            <!-- Controls Bar: Age Filter Tabs, Search, and Admin Add/CSV Buttons -->
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                    <!-- Permitted Age-Bracket Pills -->
+                    <div class="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0">
+                        <button x-show="user.allowedAgeLevels.length > 1"
+                                @click="selectedAge = 'ALL'"
+                                :class="selectedAge === 'ALL' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'"
+                                class="px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition">
+                            All Permitted (<span x-text="user.allowedAgeLevels.length"></span>)
+                        </button>
+                        <template x-for="age in user.allowedAgeLevels" :key="age">
+                            <button @click="selectedAge = age"
+                                    :class="selectedAge === age ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'"
+                                    class="px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition"
+                                    x-text="'Ages ' + age"></button>
+                        </template>
+                    </div>
+
+                    <!-- Search & Admin Roster Actions -->
+                    <div class="flex flex-wrap items-center gap-2">
+                        <input type="text" x-model="searchQuery" placeholder="Search child, parent, church..."
+                               class="flex-1 sm:w-64 px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none" />
+
+                        <template x-if="user.role === 'ADMIN'">
+                            <div class="flex items-center gap-2">
+                                <button @click="modals.csvImport = true; csvResult = null"
+                                        class="px-3.5 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 text-xs font-semibold text-slate-700">
+                                    Import CSV
+                                </button>
+                                <button @click="openAddStudentModal()"
+                                        class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm">
+                                    + Add Member
+                                </button>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+
+                <!-- Mobile Day Selector (for narrow screens < 768px) -->
+                <div class="md:hidden flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
+                    <template x-for="day in daysList" :key="day">
+                        <button @click="mobileActiveDay = day"
+                                :class="mobileActiveDay === day ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-600'"
+                                class="flex-1 py-1.5 rounded-lg text-xs font-bold"
+                                x-text="day"></button>
+                    </template>
+                </div>
+            </div>
+
+            <!-- DESKTOP / TABLET MONDAY–FRIDAY TABLE (>= 768px) -->
+            <div class="hidden md:block bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                        <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                            <th class="py-3.5 px-4">Child & Age</th>
+                            <th class="py-3.5 px-4">T-Shirt</th>
+                            <th class="py-3.5 px-4">Parent & Contact</th>
+                            <th class="py-3.5 px-4">Member / Church</th>
+                            <template x-for="day in daysList" :key="day">
+                                <th class="py-3.5 px-2 text-center w-16">
+                                    <div x-text="day"></div>
+                                    <div class="text-[10px] font-normal text-slate-400" x-text="shortDate(weekData.dayDates?.[day])"></div>
+                                </th>
+                            </template>
+                            <th class="py-3.5 px-4 text-center">Total</th>
+                        </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100 text-sm">
+                        <template x-for="student in filteredStudents()" :key="student.studentId">
+                            <tr class="hover:bg-slate-50/80 transition">
+                                <td class="py-3 px-4">
+                                    <div class="font-bold text-slate-900" x-text="student.childName"></div>
+                                    <span class="inline-block mt-0.5 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-indigo-50 text-indigo-700"
+                                          x-text="student.ageLevel"></span>
+                                </td>
+                                <td class="py-3 px-4">
+                                            <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 font-bold text-xs"
+                                                  x-text="student.tshirtSize"></span>
+                                </td>
+                                <td class="py-3 px-4">
+                                    <div class="font-medium text-slate-800" x-text="student.parentName"></div>
+                                    <a :href="'tel:' + student.parentContact" class="text-xs text-indigo-600 hover:underline"
+                                       x-text="student.parentContact"></a>
+                                </td>
+                                <td class="py-3 px-4">
+                                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold"
+                                                  :class="student.member ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'"
+                                                  x-text="student.member ? 'Member' : 'Visitor'"></span>
+                                    <div class="text-xs text-slate-500 mt-0.5" x-text="student.churchName"></div>
+                                </td>
+                                <template x-for="day in daysList" :key="day">
+                                    <td class="py-3 px-2 text-center">
+                                        <button @click="toggleDay(student, day)"
+                                                :class="student.days[day] === 'PRESENT'
+                                                            ? 'bg-emerald-500 border-emerald-500 text-white shadow-sm'
+                                                            : 'bg-white border-slate-300 text-transparent hover:border-indigo-400'"
+                                                class="w-8 h-8 rounded-lg border-2 inline-flex items-center justify-center transition">
+                                            ✓
+                                        </button>
+                                    </td>
+                                </template>
+                                <td class="py-3 px-4 text-center">
+                                            <span class="px-2.5 py-1 rounded-full text-xs font-bold"
+                                                  :class="student.daysPresentCount === 5 ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700'"
+                                                  x-text="student.daysPresentCount + '/5'"></span>
+                                </td>
+                            </tr>
+                        </template>
+                        <tr x-show="filteredStudents().length === 0">
+                            <td colspan="10" class="py-10 text-center text-slate-400 text-sm">
+                                No students found for the selected age bracket or search filter.
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- MOBILE CHECK-IN CARDS (< 768px) -->
+            <div class="md:hidden space-y-3">
+                <template x-for="student in filteredStudents()" :key="student.studentId">
+                    <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between gap-3">
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-2">
+                                <span class="font-bold text-slate-900 truncate" x-text="student.childName"></span>
+                                <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-indigo-50 text-indigo-700" x-text="student.ageLevel"></span>
+                                <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-slate-100 text-slate-700" x-text="student.tshirtSize"></span>
+                            </div>
+                            <div class="text-xs text-slate-600 mt-1">
+                                <span x-text="student.parentName"></span> •
+                                <a :href="'tel:' + student.parentContact" class="text-indigo-600 font-medium" x-text="student.parentContact"></a>
+                            </div>
+                            <div class="text-[11px] text-slate-500 mt-0.5">
+                                    <span class="font-semibold" :class="student.member ? 'text-emerald-700' : 'text-amber-700'"
+                                          x-text="student.member ? 'Member' : 'Visitor'"></span>
+                                • <span x-text="student.churchName"></span>
+                            </div>
+                            <!-- 5-day mini dots -->
+                            <div class="flex items-center gap-1.5 mt-2">
+                                <template x-for="d in daysList" :key="d">
+                                        <span class="text-[10px] px-1.5 py-0.5 rounded font-semibold"
+                                              :class="student.days[d] === 'PRESENT' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-400'"
+                                              x-text="d[0]"></span>
+                                </template>
+                            </div>
+                        </div>
+
+                        <button @click="toggleDay(student, mobileActiveDay)"
+                                :class="student.days[mobileActiveDay] === 'PRESENT'
+                                        ? 'bg-emerald-600 text-white shadow-sm'
+                                        : 'bg-slate-100 text-slate-600 border border-slate-300'"
+                                class="px-4 py-3 rounded-xl text-xs font-bold shrink-0 transition">
+                            <span x-text="student.days[mobileActiveDay] === 'PRESENT' ? 'Present ✓' : 'Mark'"></span>
+                        </button>
+                    </div>
+                </template>
+            </div>
+        </main>
+
+        <!-- ==================== TAB B: T-SHIRT SUMMARY DASHBOARD (ADMIN) ==================== -->
+        <section x-show="activeTab === 'tshirts' && user.role === 'ADMIN'" x-cloak
+                 class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-lg font-bold text-slate-900">T-Shirt Size Summary & Order Breakdown</h2>
+                    <p class="text-xs text-slate-500 mt-0.5">Filter between all registered students or only children who attended during the week.</p>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    <select x-model="tshirtFilterDays" @change="loadTshirtSummary()"
+                            class="px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white">
+                        <option value="0">All Registered Students</option>
+                        <option value="1">Attended ≥ 1 Day (Mon–Fri)</option>
+                        <option value="3">Attended ≥ 3 Days</option>
+                        <option value="5">Perfect Attendance (5/5 Days)</option>
+                    </select>
+                    <button @click="downloadTshirtCsv()"
+                            class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm">
+                        Export Order CSV
+                    </button>
+                </div>
+            </div>
+
+            <!-- Grand Total & Size Cards -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3" x-show="tshirtSummary">
+                <div class="bg-indigo-600 text-white p-4 rounded-2xl shadow-sm">
+                    <div class="text-xs opacity-80 font-medium">Total Shirts</div>
+                    <div class="text-3xl font-extrabold mt-1" x-text="tshirtSummary?.totalShirtsNeeded || 0"></div>
+                </div>
+                <template x-for="size in tshirtSizes" :key="size">
+                    <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                        <div class="text-xs font-bold text-slate-500" x-text="'Size ' + size"></div>
+                        <div class="text-2xl font-bold text-slate-900 mt-1" x-text="tshirtSummary?.totalsBySize?.[size] || 0"></div>
+                    </div>
+                </template>
+            </div>
+
+            <!-- Age-Bracket x T-Shirt Matrix Table -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden" x-show="tshirtSummary">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead>
+                        <tr class="bg-slate-50 border-b border-slate-200 text-xs font-bold uppercase text-slate-500">
+                            <th class="py-3.5 px-4">Age Level</th>
+                            <template x-for="size in tshirtSizes" :key="size">
+                                <th class="py-3.5 px-4 text-center" x-text="size"></th>
+                            </template>
+                            <th class="py-3.5 px-4 text-right">Bracket Total</th>
+                        </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                        <template x-for="(counts, ageLabel) in tshirtSummary?.breakdownByAgeLevel || {}" :key="ageLabel">
+                            <tr>
+                                <td class="py-3 px-4 font-bold text-slate-800" x-text="'Ages ' + ageLabel"></td>
+                                <template x-for="size in tshirtSizes" :key="size">
+                                    <td class="py-3 px-4 text-center text-slate-700" x-text="counts[size] || 0"></td>
+                                </template>
+                                <td class="py-3 px-4 text-right font-bold text-indigo-600"
+                                    x-text="Object.values(counts).reduce((a, b) => a + b, 0)"></td>
+                            </tr>
+                        </template>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB C: USER & AGE-LEVEL ACCESS MATRIX (ADMIN) ==================== -->
+        <section x-show="activeTab === 'users' && user.role === 'ADMIN'" x-cloak
+                 class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-lg font-bold text-slate-900">User & Age-Group Permission Matrix</h2>
+                    <p class="text-xs text-slate-500 mt-0.5">Control which age brackets each teacher can view and check in. Admins automatically access all data.</p>
+                </div>
+                <button @click="modals.createUser = true"
+                        class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm self-start sm:self-auto">
+                    + Create Staff Account
+                </button>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead>
+                        <tr class="bg-slate-50 border-b border-slate-200 text-xs font-bold uppercase text-slate-500">
+                            <th class="py-3.5 px-4">Staff Member</th>
+                            <th class="py-3.5 px-4">Role</th>
+                            <template x-for="age in allAgeLevels" :key="age">
+                                <th class="py-3.5 px-3 text-center" x-text="age"></th>
+                            </template>
+                            <th class="py-3.5 px-4 text-center">Active</th>
+                            <th class="py-3.5 px-4 text-right">Action</th>
+                        </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                        <template x-for="u in usersMatrix" :key="u.userId">
+                            <tr>
+                                <td class="py-3 px-4">
+                                    <div class="font-bold text-slate-900" x-text="u.fullName"></div>
+                                    <div class="text-xs text-slate-500" x-text="'@' + u.username"></div>
+                                </td>
+                                <td class="py-3 px-4">
+                                            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold"
+                                                  :class="u.role === 'ADMIN' ? 'bg-purple-100 text-purple-800' : 'bg-blue-100 text-blue-800'"
+                                                  x-text="u.role"></span>
+                                </td>
+                                <template x-for="age in allAgeLevels" :key="age">
+                                    <td class="py-3 px-3 text-center">
+                                        <input type="checkbox"
+                                               :disabled="u.role === 'ADMIN'"
+                                               :checked="u.allowedAgeLevels.includes(age)"
+                                               @change="toggleMatrixCheckbox(u, age)"
+                                               class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 disabled:opacity-40" />
+                                    </td>
+                                </template>
+                                <td class="py-3 px-4 text-center">
+                                    <input type="checkbox" x-model="u.active" :disabled="u.username === user.username"
+                                           class="w-4 h-4 rounded text-emerald-600" />
+                                </td>
+                                <td class="py-3 px-4 text-right">
+                                    <button x-show="u.role !== 'ADMIN'" @click="saveUserMatrix(u)"
+                                            class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-700 text-white text-xs font-semibold">
+                                        Save
+                                    </button>
+                                    <span x-show="u.role === 'ADMIN'" class="text-xs text-slate-400 italic">Full Access</span>
+                                </td>
+                            </tr>
+                        </template>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </div>
+</template>
+
+<!-- ==================== MODAL 1: ADD NEW STUDENT / MEMBER ==================== -->
+<div x-cloak x-show="modals.addStudent" class="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div @click.away="modals.addStudent = false" class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <h3 class="text-lg font-bold text-slate-900">Register New Student</h3>
+            <button @click="modals.addStudent = false" class="text-slate-400 hover:text-slate-600 text-xl">&times;</button>
+        </div>
+
+        <form @submit.prevent="submitNewStudent()" class="space-y-4 text-sm">
+            <div>
+                <label class="block font-semibold text-slate-700 mb-1">Child Full Name *</label>
+                <input type="text" x-model="studentForm.childName" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300" />
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Parents Name *</label>
+                    <input type="text" x-model="studentForm.parentName" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300" />
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Parents Contact Info *</label>
+                    <input type="text" x-model="studentForm.parentContact" required placeholder="e.g. 0712345678"
+                           class="w-full px-3.5 py-2 rounded-xl border border-slate-300" />
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Member *</label>
+                    <select x-model="studentForm.member" @change="onMemberChange()"
+                            class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white">
+                        <option :value="true">Yes (Church Member)</option>
+                        <option :value="false">No (Visitor)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Church Name *</label>
+                    <input type="text" x-model="studentForm.churchName" required placeholder="Enter church name"
+                           class="w-full px-3.5 py-2 rounded-xl border border-slate-300" />
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Age Level *</label>
+                    <select x-model="studentForm.ageLevel" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white">
+                        <template x-for="age in allAgeLevels" :key="age">
+                            <option :value="age" x-text="age"></option>
+                        </template>
+                    </select>
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Child T-Shirt Size *</label>
+                    <select x-model="studentForm.tshirtSize" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white">
+                        <template x-for="size in tshirtSizes" :key="size">
+                            <option :value="size" x-text="size"></option>
+                        </template>
+                    </select>
+                </div>
+            </div>
+
+            <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                <button type="button" @click="modals.addStudent = false" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 font-semibold">Cancel</button>
+                <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold">Save Student</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ==================== MODAL 2: CSV BULK IMPORT ==================== -->
+<div x-cloak x-show="modals.csvImport" class="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div @click.away="modals.csvImport = false" class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <h3 class="text-lg font-bold text-slate-900">Bulk Import Students via CSV</h3>
+            <button @click="modals.csvImport = false" class="text-slate-400 hover:text-slate-600 text-xl">&times;</button>
+        </div>
+
+        <div class="text-xs text-slate-600 bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-1.5">
+            <p class="font-semibold text-slate-800">Required CSV Columns:</p>
+            <p class="font-mono text-[11px] text-indigo-700">Child Name, Parents Name, Parents Contact Info, Member, Church Name, Age Level, Child Tshirt Size</p>
+            <button type="button" @click="downloadCsvTemplate()" class="text-indigo-600 font-semibold hover:underline inline-block pt-1">
+                ↓ Download Sample CSV Template
+            </button>
+        </div>
+
+        <form @submit.prevent="submitCsvImport()" class="space-y-4 text-sm">
+            <div>
+                <input type="file" accept=".csv" @change="csvFile = $event.target.files[0]" required
+                       class="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100" />
+            </div>
+
+            <label class="flex items-center gap-2 text-xs text-slate-700">
+                <input type="checkbox" x-model="csvSkipDuplicates" class="rounded text-indigo-600" />
+                Skip duplicate rows (matching Child Name + Parent Contact)
+            </label>
+
+            <div x-show="csvResult" class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs space-y-1">
+                <div class="font-bold text-emerald-900">
+                    Imported <span x-text="csvResult?.importedCount"></span> of <span x-text="csvResult?.totalRowsRead"></span> rows
+                    (Skipped: <span x-text="csvResult?.skippedDuplicates"></span>, Failed: <span x-text="csvResult?.failedCount"></span>)
+                </div>
+                <template x-for="err in csvResult?.errors || []" :key="err.rowNumber">
+                    <div class="text-red-700" x-text="'Row ' + err.rowNumber + ' (' + err.childName + '): ' + err.reason"></div>
+                </template>
+            </div>
+
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" @click="modals.csvImport = false" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 font-semibold">Close</button>
+                <button type="submit" :disabled="!csvFile" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-semibold">Upload & Import</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ==================== MODAL 3: CREATE USER ACCOUNT ==================== -->
+<div x-cloak x-show="modals.createUser" class="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div @click.away="modals.createUser = false" class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <h3 class="text-lg font-bold text-slate-900">Create Staff Login</h3>
+            <button @click="modals.createUser = false" class="text-slate-400 hover:text-slate-600 text-xl">&times;</button>
+        </div>
+
+        <form @submit.prevent="submitCreateUser()" class="space-y-4 text-sm">
+            <div>
+                <label class="block font-semibold text-slate-700 mb-1">Full Name *</label>
+                <input type="text" x-model="newUserForm.fullName" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300" />
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Username *</label>
+                    <input type="text" x-model="newUserForm.username" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300" />
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Password *</label>
+                    <input type="password" x-model="newUserForm.password" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300" />
+                </div>
+            </div>
+            <div>
+                <label class="block font-semibold text-slate-700 mb-1">Role *</label>
+                <select x-model="newUserForm.role" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white">
+                    <option value="TEACHER">Teacher (Assigned Age Brackets Only)</option>
+                    <option value="ADMIN">Admin (Full Access + Add Members)</option>
+                </select>
+            </div>
+            <div x-show="newUserForm.role === 'TEACHER'">
+                <label class="block font-semibold text-slate-700 mb-1.5">Permitted Age Levels</label>
+                <div class="flex flex-wrap gap-2">
+                    <template x-for="age in allAgeLevels" :key="age">
+                        <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold cursor-pointer">
+                            <input type="checkbox" :value="age" x-model="newUserForm.allowedAgeLevels" class="rounded text-indigo-600" />
+                            <span x-text="age"></span>
+                        </label>
+                    </template>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                <button type="button" @click="modals.createUser = false" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 font-semibold">Cancel</button>
+                <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold">Create User</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script src="/js/app.js"></script>
+</body>
+</html>
