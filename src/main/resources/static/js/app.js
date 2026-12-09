@@ -167,20 +167,25 @@ function attendanceApp() {
         openAddStudentModal() {
             this.studentForm = {
                 childName: '', parentName: '', parentContact: '',
-                member: true, churchName: 'Home Parish', ageLevel: '6-7', tshirtSize: 'M'
+                member: true, churchName: 'Nairobi Central SDA', ageLevel: '6-7', tshirtSize: 'M'
             };
             this.modals.addStudent = true;
         },
 
         onMemberChange() {
-            this.studentForm.churchName = this.studentForm.member ? 'Home Parish' : '';
+            const isMember = String(this.studentForm.member) === 'true';
+            this.studentForm.churchName = this.studentForm.member ? 'Nairobi Central SDA' : '';
         },
 
         async submitNewStudent() {
             try {
+                const payload = {
+                    ...this.studentForm,
+                    member: String(this.studentForm.member) === 'true'
+                };
                 await this.apiFetch('/api/admin/students', {
                     method: 'POST',
-                    body: JSON.stringify(this.studentForm)
+                    body: JSON.stringify(payload)
                 });
                 this.modals.addStudent = false;
                 this.notify('Student registered successfully');
