@@ -29,7 +29,7 @@ function attendanceApp() {
         csvFile: null,
         csvSkipDuplicates: true,
         csvResult: null,
-        newUserForm: { fullName: '', username: '', password: '', role: 'TEACHER', allowedAgeLevels: ['6-7'] },
+        newUserForm: { fullName: '', username: '', password: '', role: 'TEACHER', allowedAgeLevels: [] },
         toast: { show: false, message: '', type: 'info' },
 
         async init() {
@@ -278,13 +278,23 @@ function attendanceApp() {
         },
 
         async submitCreateUser() {
+            if (this.newUserForm.role === 'TEACHER' && this.newUserForm.allowedAgeLevels.length === 0) {
+                this.notify('Select at least one age group for a Teacher', 'error');
+                return;
+            }
             try {
                 await this.apiFetch('/api/admin/users', {
                     method: 'POST',
                     body: JSON.stringify(this.newUserForm)
                 });
                 this.modals.createUser = false;
-                this.newUserForm = { fullName: '', username: '', password: '', role: 'TEACHER', allowedAgeLevels: ['6-9'] };
+                this.newUserForm = {
+                    fullName: '',
+                    username: '',
+                    password: '',
+                    role: 'TEACHER',
+                    allowedAgeLevels: []
+                };
                 this.notify('Staff user created');
                 await this.loadUsersMatrix();
             } catch (err) {
