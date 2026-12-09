@@ -68,12 +68,18 @@ public class AdminController {
                 .toList();
     }
 
-    // 3. Create New Teacher / Admin Account with Age-Group Permissions
+    // Create New Teacher / Admin Account (1 or More Age Groups for Teachers)
     @PostMapping("/users")
     @ResponseStatus(HttpStatus.CREATED)
     public UserMatrixRow createUser(@Valid @RequestBody CreateUserRequest request) {
         if (userRepository.existsByUsernameIgnoreCase(request.username())) {
             throw new IllegalArgumentException("Username already exists: " + request.username());
+        }
+
+        if (request.role() == Role.TEACHER) {
+            if (request.allowedAgeLevels() == null || request.allowedAgeLevels().isEmpty()) {
+                throw new IllegalArgumentException("Please assign at least one age group to a Teacher");
+            }
         }
 
         AppUser user = AppUser.builder()
@@ -91,7 +97,7 @@ public class AdminController {
         return toMatrixRow(userRepository.save(user));
     }
 
-    // 4. Update User's Age-Level Checkboxes in the Matrix
+    // Update User's Assigned Age Groups in the Matrix (1 or More)
     @PutMapping("/users/{userId}/matrix")
     @Transactional
     public UserMatrixRow updateUserMatrix(
@@ -101,11 +107,16 @@ public class AdminController {
         AppUser user = userRepository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("User not found"));
 
-        user.setAllowedAgeLevels(request.allowedAgeLevels());
+        if (user.getRole() == Role.TEACHER) {
+            if (request.allowedAgeLevels() == null || request.allowedAgeLevels().isEmpty()) {
+                throw new IllegalArgumentException("Please select at least one age group");
+            }
+            user.setAllowedAgeLevels(request.allowedAgeLevels());
+        }
+
         user.setActive(request.active());
         return toMatrixRow(userRepository.save(user));
     }
-
     // 5. Create & Activate a New Monday-Friday Event Week
     @PostMapping("/weeks")
     @Transactional
