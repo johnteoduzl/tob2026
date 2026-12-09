@@ -6,13 +6,14 @@ import jakarta.persistence.Converter;
 
 @Converter(autoApply = true)
 public class AgeLevelConverter implements AttributeConverter<AgeLevel, String> {
+
     @Override
     public String convertToDatabaseColumn(AgeLevel attribute) {
-        return attribute == null ? null : attribute.name();
+        return attribute == null ? null : attribute.getLabel();
     }
 
     @Override
     public AgeLevel convertToEntityAttribute(String dbData) {
-        return dbData == null ? null : AgeLevel.valueOf(dbData);
+        return dbData == null ? null : AgeLevel.fromLabel(dbData);
     }
 }
