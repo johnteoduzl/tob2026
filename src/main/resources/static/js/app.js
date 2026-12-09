@@ -22,9 +22,10 @@ function attendanceApp() {
         usersMatrix: [],
 
         modals: { addStudent: false, csvImport: false, createUser: false },
+        editingStudentId: null,
         studentForm: {
             childName: '', parentName: '', parentContact: '',
-            member: true, churchName: 'Home Parish', ageLevel: '6-7', tshirtSize: 'M'
+            member: 'true', churchName: 'Nairobi Central SDA', ageLevel: '6-7', tshirtSize: 'M'
         },
         csvFile: null,
         csvSkipDuplicates: true,
@@ -165,34 +166,65 @@ function attendanceApp() {
         },
 
         openAddStudentModal() {
+            this.editingStudentId = null;
             this.studentForm = {
                 childName: '', parentName: '', parentContact: '',
-                member: true, churchName: 'Nairobi Central SDA', ageLevel: '6-7', tshirtSize: 'M'
+                member: 'true', churchName: 'Nairobi Central SDA', ageLevel: '6-7', tshirtSize: 'M'
+            };
+            this.modals.addStudent = true;
+        },
+
+        openEditStudentModal(student) {
+            this.editingStudentId = student.studentId;
+            this.studentForm = {
+                childName: student.childName,
+                parentName: student.parentName,
+                parentContact: student.parentContact,
+                member: student.member ? 'true' : 'false',
+                churchName: student.churchName,
+                ageLevel: student.ageLevel,
+                tshirtSize: student.tshirtSize
             };
             this.modals.addStudent = true;
         },
 
         onMemberChange() {
             const isMember = String(this.studentForm.member) === 'true';
-            this.studentForm.churchName = isMember ? 'Home Parish' : '';
+            if (isMember && !this.studentForm.churchName) {
+                this.studentForm.churchName = 'Nairobi Central SDA';
+            } else if (!isMember && this.studentForm.churchName === 'Nairobi Central SDA') {
+                this.studentForm.churchName = '';
+            }
         },
 
-        async submitNewStudent() {
+        async submitStudentForm() {
             try {
                 const payload = {
                     ...this.studentForm,
                     member: String(this.studentForm.member) === 'true'
                 };
-                await this.apiFetch('/api/admin/students', {
-                    method: 'POST',
+                const isEdit = Boolean(this.editingStudentId);
+                const url = isEdit
+                    ? `/api/admin/students/${this.editingStudentId}`
+                    : '/api/admin/students';
+
+                await this.apiFetch(url, {
+                    method: isEdit ? 'PUT' : 'POST',
                     body: JSON.stringify(payload)
                 });
+
                 this.modals.addStudent = false;
-                this.notify('Student registered successfully');
+                this.editingStudentId = null;
+                this.notify(isEdit ? 'Student updated successfully' : 'Student registered successfully');
                 await this.loadWeekDashboard();
             } catch (err) {
                 this.notify(err.message, 'error');
             }
+        },
+
+        // Alias kept in case index.html still calls submitNewStudent()
+        async submitNewStudent() {
+            return this.submitStudentForm();
         },
 
         async submitCsvImport() {
