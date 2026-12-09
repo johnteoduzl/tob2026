@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Ministry Attendance Portal (Mon–Fri)</title>
+    <title>TOB Attendance Portal (Mon–Fri)</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script defer src="/js/alpine.min.js"></script>
     <style>
@@ -27,7 +27,7 @@
                 <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-indigo-600 text-white font-bold text-xl mb-4 shadow-md">
                     M–F
                 </div>
-                <h1 class="text-2xl font-bold text-slate-900">Ministry Attendance Portal</h1>
+                <h1 class="text-2xl font-bold text-slate-900">TOB Attendance Portal</h1>
                 <p class="text-sm text-slate-500 mt-1">Monday – Friday Program Check-In</p>
             </div>
 
@@ -499,12 +499,12 @@
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                    <label class="block font-semibold text-slate-700 mb-1">Member *</label>
+               <div>
+                <label class="block font-semibold text-slate-700 mb-1">Member *</label>
                     <select x-model="studentForm.member" @change="onMemberChange()"
-                            class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white">
-                        <option :value="true">Yes (Church Member)</option>
-                        <option :value="false">No (Visitor)</option>
+                        class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white">
+                            <option value="true">Yes (Church Member)</option>
+                            <option value="false">No (Visitor)</option>
                     </select>
                 </div>
                 <div>
