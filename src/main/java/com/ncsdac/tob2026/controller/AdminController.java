@@ -133,6 +133,31 @@ public class AdminController {
         return weekRepository.save(newWeek);
     }
 
+    // Update Existing Student / Member (Admin Only)
+    @PutMapping("/students/{studentId}")
+    @Transactional
+    public Student updateStudent(
+            @PathVariable UUID studentId,
+            @Valid @RequestBody StudentRequest request) {
+
+        Student student = studentRepository.findById(studentId)
+                .orElseThrow(() -> new IllegalArgumentException("Student not found"));
+
+        String resolvedChurch = (request.churchName() == null || request.churchName().isBlank())
+                ? (request.member() ? defaultChurchName : "Visiting Church")
+                : request.churchName().trim();
+
+        student.setChildName(request.childName().trim());
+        student.setParentName(request.parentName().trim());
+        student.setParentContact(request.parentContact().trim());
+        student.setMember(request.member());
+        student.setChurchName(resolvedChurch);
+        student.setAgeLevel(request.ageLevel());
+        student.setTshirtSize(request.tshirtSize());
+
+        return studentRepository.save(student);
+    }
+
     private UserMatrixRow toMatrixRow(AppUser user) {
         return new UserMatrixRow(
                 user.getId(),
@@ -143,6 +168,7 @@ public class AdminController {
                 user.isActive()
         );
     }
+    
 
 //    private final StudentImportAndReportService importAndReportService;
 //
