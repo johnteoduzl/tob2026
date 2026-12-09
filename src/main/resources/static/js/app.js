@@ -174,7 +174,7 @@ function attendanceApp() {
 
         onMemberChange() {
             const isMember = String(this.studentForm.member) === 'true';
-            this.studentForm.churchName = this.studentForm.member ? 'Nairobi Central SDA' : '';
+            this.studentForm.churchName = isMember ? 'Home Parish' : '';
         },
 
         async submitNewStudent() {
