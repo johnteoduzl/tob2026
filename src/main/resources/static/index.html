@@ -61,17 +61,6 @@
             </form>
 
             <!-- Visual Age-Access Matrix Info Card -->
-<!--            <div class="mt-6 pt-5 border-t border-slate-100 text-xs text-slate-500">-->
-<!--                <p class="font-semibold text-slate-600 mb-2">Role & Age-Bracket Access Matrix:</p>-->
-<!--                <div class="grid grid-cols-5 gap-1 text-center">-->
-<!--                    <span class="px-1.5 py-1 rounded bg-slate-100 font-medium">4-5</span>-->
-<!--                    <span class="px-1.5 py-1 rounded bg-slate-100 font-medium">6-9</span>-->
-<!--                    <span class="px-1.5 py-1 rounded bg-slate-100 font-medium">10-11</span>-->
-<!--                    <span class="px-1.5 py-1 rounded bg-slate-100 font-medium">12-13</span>-->
-<!--                    <span class="px-1.5 py-1 rounded bg-slate-100 font-medium">14-19</span>-->
-<!--                </div>-->
-<!--                <p class="mt-2">Teachers view only assigned brackets. Admins access all brackets & member setup.</p>-->
-<!--            </div>-->
             <div class="mt-6 pt-5 border-t border-slate-100 text-xs text-slate-500">
                 <p class="font-semibold text-slate-600 mb-2">Role & Age-Bracket Access Matrix:</p>
                 <div class="flex flex-wrap gap-1">
@@ -240,6 +229,7 @@
                                 </th>
                             </template>
                             <th class="py-3.5 px-4 text-center">Total</th>
+                            <th x-show="user.role === 'ADMIN'" class="py-3.5 px-4 text-right">Actions</th>
                         </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100 text-sm">
@@ -251,8 +241,8 @@
                                           x-text="student.ageLevel"></span>
                                 </td>
                                 <td class="py-3 px-4">
-                                            <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 font-bold text-xs"
-                                                  x-text="student.tshirtSize"></span>
+                                    <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 font-bold text-xs"
+                                          x-text="student.tshirtSize"></span>
                                 </td>
                                 <td class="py-3 px-4">
                                     <div class="font-medium text-slate-800" x-text="student.parentName"></div>
@@ -260,9 +250,9 @@
                                        x-text="student.parentContact"></a>
                                 </td>
                                 <td class="py-3 px-4">
-                                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold"
-                                                  :class="student.member ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'"
-                                                  x-text="student.member ? 'Member' : 'Visitor'"></span>
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold"
+                                          :class="student.member ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'"
+                                          x-text="student.member ? 'Member' : 'Visitor'"></span>
                                     <div class="text-xs text-slate-500 mt-0.5" x-text="student.churchName"></div>
                                 </td>
                                 <template x-for="day in daysList" :key="day">
@@ -277,14 +267,20 @@
                                     </td>
                                 </template>
                                 <td class="py-3 px-4 text-center">
-                                            <span class="px-2.5 py-1 rounded-full text-xs font-bold"
-                                                  :class="student.daysPresentCount === 5 ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700'"
-                                                  x-text="student.daysPresentCount + '/5'"></span>
+                                    <span class="px-2.5 py-1 rounded-full text-xs font-bold"
+                                          :class="student.daysPresentCount === 5 ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700'"
+                                          x-text="student.daysPresentCount + '/5'"></span>
+                                </td>
+                                <td x-show="user.role === 'ADMIN'" class="py-3 px-4 text-right">
+                                    <button @click="openEditStudentModal(student)"
+                                            class="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-100 text-xs font-semibold text-slate-700 transition">
+                                        Edit
+                                    </button>
                                 </td>
                             </tr>
                         </template>
                         <tr x-show="filteredStudents().length === 0">
-                            <td colspan="10" class="py-10 text-center text-slate-400 text-sm">
+                            <td :colspan="user.role === 'ADMIN' ? 11 : 10" class="py-10 text-center text-slate-400 text-sm">
                                 No students found for the selected age bracket or search filter.
                             </td>
                         </tr>
@@ -308,27 +304,34 @@
                                 <a :href="'tel:' + student.parentContact" class="text-indigo-600 font-medium" x-text="student.parentContact"></a>
                             </div>
                             <div class="text-[11px] text-slate-500 mt-0.5">
-                                    <span class="font-semibold" :class="student.member ? 'text-emerald-700' : 'text-amber-700'"
-                                          x-text="student.member ? 'Member' : 'Visitor'"></span>
+                                <span class="font-semibold" :class="student.member ? 'text-emerald-700' : 'text-amber-700'"
+                                      x-text="student.member ? 'Member' : 'Visitor'"></span>
                                 • <span x-text="student.churchName"></span>
                             </div>
                             <!-- 5-day mini dots -->
                             <div class="flex items-center gap-1.5 mt-2">
                                 <template x-for="d in daysList" :key="d">
-                                        <span class="text-[10px] px-1.5 py-0.5 rounded font-semibold"
-                                              :class="student.days[d] === 'PRESENT' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-400'"
-                                              x-text="d[0]"></span>
+                                    <span class="text-[10px] px-1.5 py-0.5 rounded font-semibold"
+                                          :class="student.days[d] === 'PRESENT' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-400'"
+                                          x-text="d[0]"></span>
                                 </template>
                             </div>
                         </div>
 
-                        <button @click="toggleDay(student, mobileActiveDay)"
-                                :class="student.days[mobileActiveDay] === 'PRESENT'
-                                        ? 'bg-emerald-600 text-white shadow-sm'
-                                        : 'bg-slate-100 text-slate-600 border border-slate-300'"
-                                class="px-4 py-3 rounded-xl text-xs font-bold shrink-0 transition">
-                            <span x-text="student.days[mobileActiveDay] === 'PRESENT' ? 'Present ✓' : 'Mark'"></span>
-                        </button>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <button x-show="user.role === 'ADMIN'"
+                                    @click="openEditStudentModal(student)"
+                                    class="px-3 py-3 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                                Edit
+                            </button>
+                            <button @click="toggleDay(student, mobileActiveDay)"
+                                    :class="student.days[mobileActiveDay] === 'PRESENT'
+                                            ? 'bg-emerald-600 text-white shadow-sm'
+                                            : 'bg-slate-100 text-slate-600 border border-slate-300'"
+                                    class="px-4 py-3 rounded-xl text-xs font-bold transition">
+                                <span x-text="student.days[mobileActiveDay] === 'PRESENT' ? 'Present ✓' : 'Mark'"></span>
+                            </button>
+                        </div>
                     </div>
                 </template>
             </div>
@@ -438,9 +441,9 @@
                                     <div class="text-xs text-slate-500" x-text="'@' + u.username"></div>
                                 </td>
                                 <td class="py-3 px-4">
-                                            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold"
-                                                  :class="u.role === 'ADMIN' ? 'bg-purple-100 text-purple-800' : 'bg-blue-100 text-blue-800'"
-                                                  x-text="u.role"></span>
+                                    <span class="px-2.5 py-0.5 rounded-full text-xs font-bold"
+                                          :class="u.role === 'ADMIN' ? 'bg-purple-100 text-purple-800' : 'bg-blue-100 text-blue-800'"
+                                          x-text="u.role"></span>
                                 </td>
                                 <template x-for="age in allAgeLevels" :key="age">
                                     <td class="py-3 px-3 text-center">
@@ -472,15 +475,16 @@
     </div>
 </template>
 
-<!-- ==================== MODAL 1: ADD NEW STUDENT / MEMBER ==================== -->
+<!-- ==================== MODAL 1: ADD / EDIT STUDENT ==================== -->
 <div x-cloak x-show="modals.addStudent" class="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
     <div @click.away="modals.addStudent = false" class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
         <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-            <h3 class="text-lg font-bold text-slate-900">Register New Student</h3>
+            <h3 class="text-lg font-bold text-slate-900"
+                x-text="editingStudentId ? 'Edit Student Details' : 'Register New Student'"></h3>
             <button @click="modals.addStudent = false" class="text-slate-400 hover:text-slate-600 text-xl">&times;</button>
         </div>
 
-        <form @submit.prevent="submitNewStudent()" class="space-y-4 text-sm">
+        <form @submit.prevent="submitStudentForm()" class="space-y-4 text-sm">
             <div>
                 <label class="block font-semibold text-slate-700 mb-1">Child Full Name *</label>
                 <input type="text" x-model="studentForm.childName" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300" />
@@ -535,7 +539,8 @@
 
             <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
                 <button type="button" @click="modals.addStudent = false" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 font-semibold">Cancel</button>
-                <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold">Save Student</button>
+                <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold"
+                        x-text="editingStudentId ? 'Update Student' : 'Save Student'"></button>
             </div>
         </form>
     </div>
@@ -617,10 +622,11 @@
                 </select>
             </div>
             <div x-show="newUserForm.role === 'TEACHER'">
-                <label class="block font-semibold text-slate-700 mb-1.5">Permitted Age Levels</label>
+                <label class="block font-semibold text-slate-700 mb-1.5">Permitted Age Groups (Select One or More) *</label>
                 <div class="flex flex-wrap gap-2">
                     <template x-for="age in allAgeLevels" :key="age">
-                        <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold cursor-pointer">
+                        <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold cursor-pointer"
+                               :class="newUserForm.allowedAgeLevels.includes(age) ? 'bg-indigo-50 border-indigo-400 text-indigo-700' : ''">
                             <input type="checkbox" :value="age" x-model="newUserForm.allowedAgeLevels" class="rounded text-indigo-600" />
                             <span x-text="age"></span>
                         </label>
